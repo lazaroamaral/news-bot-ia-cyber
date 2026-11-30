@@ -18,6 +18,16 @@ const api = axios.create({
   timeout: 30000,
 });
 
+// Interceptor de request para garantir domínio correto (proteção contra VITE_API_URL incorreto)
+api.interceptors.request.use((config) => {
+  const correctBase = 'https://news-bot-ia-cyber-api.onrender.com/';
+  if (config.baseURL && config.baseURL.includes('onrender.com') && !config.baseURL.includes('news-bot-ia-cyber-api')) {
+    console.warn('[API] Corrigindo baseURL incorreto:', config.baseURL, '->', correctBase);
+    config.baseURL = correctBase;
+  }
+  return config;
+});
+
 // Interceptor para erros
 api.interceptors.response.use(
   (response) => response,
