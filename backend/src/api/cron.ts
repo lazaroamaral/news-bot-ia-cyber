@@ -1,5 +1,6 @@
 import { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { collectFromAllSources } from '../collectors/index.js';
+import { prisma } from '../database/prisma.js';
 import { logger } from '../utils/logger.js';
 
 const CronAuthSchema = {
@@ -14,15 +15,13 @@ const CronAuthSchema = {
 const CronCollectResponseSchema = {
   type: 'object',
   properties: {
-    message: { type: 'string' },
-    articlesFound: { type: 'number' },
-    articlesNew: { type: 'number' },
-    errors: {
-      type: 'array',
-      items: { type: 'string' },
-    },
+    ok: { type: 'boolean' },
+    fontesProcessadas: { type: 'number' },
+    novosArtigos: { type: 'number' },
+    totalNoBanco: { type: 'number' },
+    duracaoMs: { type: 'number' },
   },
-  required: ['message', 'articlesFound', 'articlesNew', 'errors'],
+  required: ['ok', 'fontesProcessadas', 'novosArtigos', 'totalNoBanco', 'duracaoMs'],
 };
 
 export const cronRoutes: FastifyPluginAsyncZod = async (app) => {
@@ -56,13 +55,18 @@ export const cronRoutes: FastifyPluginAsyncZod = async (app) => {
     }
 
     logger.info('🔄 Coleta manual disparada via endpoint /api/cron/collect');
+    const startTime = Date.now();
+    const sources = await prisma.source.findMany({ where: { active: true } });
     const result = await collectFromAllSources();
+    const duracaoMs = Date.now() - startTime;
+    const totalNoBanco = await prisma.article.count({ where: { status: 'APPROVED' } });
 
     return {
-      message: 'Coleta manual concluída',
-      articlesFound: result.found,
-      articlesNew: result.new,
-      errors: result.errors,
+      ok: true,
+      fontesProcessadas: sources.length,
+      novosArtigos: result.new,
+      totalNoBanco,
+      duracaoMs,
     };
   });
 
@@ -81,13 +85,18 @@ export const cronRoutes: FastifyPluginAsyncZod = async (app) => {
     }
 
     logger.info('🔄 Coleta manual disparada via endpoint /api/cron/collect (POST)');
+    const startTime = Date.now();
+    const sources = await prisma.source.findMany({ where: { active: true } });
     const result = await collectFromAllSources();
+    const duracaoMs = Date.now() - startTime;
+    const totalNoBanco = await prisma.article.count({ where: { status: 'APPROVED' } });
 
     return {
-      message: 'Coleta manual concluída',
-      articlesFound: result.found,
-      articlesNew: result.new,
-      errors: result.errors,
+      ok: true,
+      fontesProcessadas: sources.length,
+      novosArtigos: result.new,
+      totalNoBanco,
+      duracaoMs,
     };
   });
 };
